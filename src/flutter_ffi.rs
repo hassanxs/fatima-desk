@@ -2810,9 +2810,9 @@ pub fn main_get_common(key: String) -> String {
         };
         #[cfg(not(target_os = "linux"))]
         return String::new();
-    } else if key == "should-start-service-on-launch" {
+    } else if key == "main-window-shown" {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        return crate::tray::should_start_service_on_launch().to_string();
+        return crate::service_launch::on_main_window_shown().to_string();
         #[cfg(any(target_os = "android", target_os = "ios"))]
         return false.to_string();
     } else if key == "permanent-password-set" {

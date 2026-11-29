@@ -3187,11 +3187,10 @@ Future<void> start_service(bool is_start) async {
   }
 }
 
-/// Starts the service again if the app was last closed from the tray.
+/// On Windows and Linux, the core starts the service itself once it knows that
+/// the window is shown. Otherwise it answers whether to start it here.
 Future<void> startServiceOnLaunch() async {
-  if (bind.isOutgoingOnly()) return;
-  if (await bind.mainGetCommon(key: 'should-start-service-on-launch') ==
-      'true') {
+  if (await bind.mainGetCommon(key: 'main-window-shown') == 'true') {
     await start_service(true);
   }
 }

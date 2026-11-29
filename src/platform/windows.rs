@@ -3400,6 +3400,9 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
         log::debug!("{err}");
         return true;
     }
+    if show_new_window {
+        crate::service_launch::skip_next_start();
+    }
     run_after_run_cmds(!show_new_window);
     std::process::exit(0);
 }
@@ -3462,6 +3465,59 @@ pub fn install_service() -> bool {
     }
     run_after_run_cmds(false);
     std::process::exit(0);
+}
+
+/// Same as `install_service()`, but keeps this process running. Only for a process
+/// that doesn't own the main ipc, which the new `--server` needs.
+#[cfg(feature = "flutter")]
+pub fn start_service_in_place() -> bool {
+    log::info!("Starting service in place...");
+    let _installing = crate::platform::InstallingService::new();
+    let (_, path, _, exe) = get_install_info();
+    let stop_service = Config::get_option("stop-service");
+    Config::set_option("stop-service".into(), "".into());
+    if let Err(err) = get_install_service_commands(&path, &exe)
+        .and_then(|cmds| run_cmds(cmds, false, "install"))
+    {
+        Config::set_option("stop-service".into(), stop_service);
+        log::error!("Failed to start service: {err}");
+        return false;
+    }
+    run_after_run_cmds(true);
+    true
+}
+
+/// Whether this is the installed app and its service is stopped or missing.
+/// A service that is still starting, e.g. at boot, is not stopped.
+#[cfg(feature = "flutter")]
+pub fn is_installed_service_stopped() -> bool {
+    use windows_service::{
+        service::ServiceAccess,
+        service_manager::{ServiceManager, ServiceManagerAccess},
+        Error,
+    };
+    if !is_cur_exe_the_installed() {
+        return false;
+    }
+    let state = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
+        .and_then(|manager| {
+            manager.open_service(crate::get_app_name(), ServiceAccess::QUERY_STATUS)
+        })
+        .and_then(|service| service.query_status())
+        .map(|status| status.current_state);
+    match state {
+        Ok(state) => state == ServiceState::Stopped,
+        Err(Error::Winapi(err))
+            if err.raw_os_error()
+                == Some(winapi::shared::winerror::ERROR_SERVICE_DOES_NOT_EXIST as _) =>
+        {
+            true
+        }
+        Err(err) => {
+            log::error!("Failed to query the service state: {err}");
+            false
+        }
+    }
 }
 
 /// Calculate the total size of a directory in KB

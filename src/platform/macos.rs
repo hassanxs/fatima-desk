@@ -470,6 +470,7 @@ pub fn uninstall_service(show_new_window: bool, sync: bool) -> bool {
                         .status()
                         .ok();
                     if show_new_window {
+                        crate::service_launch::skip_next_start();
                         std::process::Command::new("open")
                             .arg("-n")
                             .arg(&format!("/Applications/{}.app", crate::get_app_name()))

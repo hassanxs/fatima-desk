@@ -3030,6 +3030,7 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     }
     // systemctl stop will kill child processes, below may not be executed.
     if show_new_window {
+        crate::service_launch::skip_next_start();
         run_me_with(2);
     }
     std::process::exit(0);
@@ -3049,6 +3050,30 @@ pub fn install_service() -> bool {
         Config::set_option("stop-service".into(), "Y".into());
     }
     true
+}
+
+/// Only for a process that doesn't own the main ipc. Otherwise the new `--server`
+/// asks it to restart.
+#[cfg(feature = "flutter")]
+pub fn start_service_in_place() -> bool {
+    install_service() && Config::get_option("stop-service") != "Y"
+}
+
+/// Whether this is the installed app and its service is stopped. A service that is
+/// still starting, or a system that doesn't run systemd, doesn't count.
+#[cfg(feature = "flutter")]
+pub fn is_installed_service_stopped() -> bool {
+    if !is_installed() || !has_cmd("systemctl") {
+        return false;
+    }
+    let app_name = crate::get_app_name().to_lowercase();
+    match run_cmds(&format!("systemctl is-active {app_name}")) {
+        Ok(state) => ["inactive", "failed"].contains(&state.trim()),
+        Err(err) => {
+            log::error!("Failed to query the service state: {err}");
+            false
+        }
+    }
 }
 
 fn check_if_stop_service() {

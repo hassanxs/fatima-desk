@@ -466,10 +466,6 @@ pub fn set_option(key: String, value: String) {
         return;
     }
     if &key == "stop-service" {
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        if value == "Y" {
-            crate::tray::clear_start_service_on_launch();
-        }
         #[cfg(target_os = "macos")]
         {
             let is_stop = value == "Y";
@@ -480,6 +476,10 @@ pub fn set_option(key: String, value: String) {
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         {
             if crate::platform::is_installed() {
+                // Already being started, e.g. on launch.
+                if crate::platform::installing_service() {
+                    return;
+                }
                 if value == "Y" {
                     if crate::platform::uninstall_service(true, false) {
                         return;
