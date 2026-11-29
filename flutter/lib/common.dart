@@ -3187,6 +3187,15 @@ Future<void> start_service(bool is_start) async {
   }
 }
 
+/// Starts the service again if the app was last closed from the tray.
+Future<void> startServiceOnLaunch() async {
+  if (bind.isOutgoingOnly()) return;
+  if (await bind.mainGetCommon(key: 'should-start-service-on-launch') ==
+      'true') {
+    await start_service(true);
+  }
+}
+
 Future<bool> canBeBlocked() async {
   if (isWeb) {
     // Web can only act as a controller, never as a controlled side,

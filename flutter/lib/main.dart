@@ -165,6 +165,9 @@ void runMainApp(bool startService) async {
       windowManager.focus();
       // Move registration of active main window here to prevent from async visible check.
       rustDeskWinManager.registerActiveWindow(kWindowMainId);
+      // Not when opened by a link: starting the service restarts the app on
+      // Windows, which would drop the connection being opened.
+      startServiceOnLaunch();
     }
     windowManager.setOpacity(1);
     windowManager.setTitle(getWindowName());

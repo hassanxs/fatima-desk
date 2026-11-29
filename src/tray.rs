@@ -9,6 +9,42 @@ use std::sync::{Arc, Mutex};
 #[cfg(windows)]
 use std::time::Duration;
 
+// A file of its own rather than an option: this long-running process would write
+// back its stale copy of `LocalConfig`, and on Windows `uninstall_service()` can
+// replace `Config` with the server's copy.
+fn start_service_on_launch_marker() -> std::path::PathBuf {
+    hbb_common::config::Config::path("start_service_on_launch")
+}
+
+fn mark_start_service_on_launch() {
+    let path = start_service_on_launch_marker();
+    if let Err(err) = std::fs::write(&path, "") {
+        log::error!("Failed to write {}: {}", path.display(), err);
+    }
+}
+
+pub fn clear_start_service_on_launch() {
+    let path = start_service_on_launch_marker();
+    if let Err(err) = std::fs::remove_file(&path) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            log::error!("Failed to remove {}: {}", path.display(), err);
+        }
+    }
+}
+
+/// Whether the service was stopped by closing the app from the tray, as opposed to
+/// being turned off in the settings or from the command line.
+pub fn should_start_service_on_launch() -> bool {
+    if !start_service_on_launch_marker().exists() {
+        return false;
+    }
+    if hbb_common::config::Config::get_option("stop-service") != "Y" {
+        clear_start_service_on_launch();
+        return false;
+    }
+    true
+}
+
 pub fn start_tray() {
     if crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) == "Y" {
         #[cfg(not(target_os = "macos"))]
@@ -75,8 +111,10 @@ fn make_tray() -> hbb_common::ResultType<()> {
         None
     };
     let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+    // Same action as "Stop service", so it follows the same policy.
+    let exit_i = MenuItem::new(translate("Quit".to_owned()), true, None);
     if let Some(quit_i) = &quit_i {
-        tray_menu.append_items(&[&open_i, quit_i]).ok();
+        tray_menu.append_items(&[&open_i, quit_i, &exit_i]).ok();
     } else {
         tray_menu.append_items(&[&open_i]).ok();
     }
@@ -189,7 +227,7 @@ fn make_tray() -> hbb_common::ResultType<()> {
 
         if let Ok(event) = menu_channel.try_recv() {
             if let Some(quit_i) = &quit_i {
-                if event.id == quit_i.id() {
+                if event.id == quit_i.id() || event.id == exit_i.id() {
                     /* failed in windows, seems no permission to check system process
                     if !crate::check_process("--server", false) {
                         *control_flow = ControlFlow::Exit;
@@ -205,9 +243,13 @@ fn make_tray() -> hbb_common::ResultType<()> {
                         .unwrap()
                         .as_mut()
                         .map(|t| t.set_visible(false));
+                    mark_start_service_on_launch();
                     if !crate::platform::uninstall_service(false, false) {
                         *control_flow = ControlFlow::Exit;
                     }
+                    // On macOS the service is still being stopped in another thread.
+                    #[cfg(not(target_os = "macos"))]
+                    clear_start_service_on_launch();
                     // Still alive, so stopping the service failed or was cancelled
                     // in the UAC prompt. Show the icon again.
                     #[cfg(windows)]

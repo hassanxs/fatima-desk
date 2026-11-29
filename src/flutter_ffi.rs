@@ -2810,6 +2810,11 @@ pub fn main_get_common(key: String) -> String {
         };
         #[cfg(not(target_os = "linux"))]
         return String::new();
+    } else if key == "should-start-service-on-launch" {
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        return crate::tray::should_start_service_on_launch().to_string();
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        return false.to_string();
     } else if key == "permanent-password-set" {
         return ui_interface::is_permanent_password_set().to_string();
     } else if key == "local-permanent-password-set" {

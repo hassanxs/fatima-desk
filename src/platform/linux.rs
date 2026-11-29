@@ -2993,6 +2993,21 @@ fn switch_service(stop: bool) -> String {
     }
 }
 
+// `ExecStop` only kills processes started with `--` arguments, not the main window.
+// The patterns are free of shell metacharacters because `gtk_sudo` does not quote
+// commands the same way on all its paths. `-x` makes them match whole command lines.
+fn close_main_window_commands(app_name: &str) -> String {
+    let uid = unsafe { hbb_common::libc::getuid() };
+    [
+        app_name.to_owned(),
+        format!("/usr/bin/{app_name}"),
+        format!("/usr/share/{app_name}/{app_name}"),
+    ]
+    .iter()
+    .map(|exe| format!("pkill -U {uid} -x -f {exe}; pkill -U {uid} -x -f {exe}.{app_name}://.+;"))
+    .collect()
+}
+
 pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     if !has_cmd("systemctl") {
         // Failed when installed + flutter run + started by `show_new_window`.
@@ -3001,9 +3016,14 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     log::info!("Uninstalling service...");
     let cp = switch_service(true);
     let app_name = crate::get_app_name().to_lowercase();
+    let close_main_window = if show_new_window {
+        "".to_owned()
+    } else {
+        close_main_window_commands(&app_name)
+    };
     // systemctl kill rustdesk --tray, execute cp first
     if !run_cmds_privileged(&format!(
-        "{cp} systemctl disable {app_name}; systemctl stop {app_name};"
+        "{cp} {close_main_window} systemctl disable {app_name}; systemctl stop {app_name};"
     )) {
         Config::set_option("stop-service".into(), "".into());
         return true;
