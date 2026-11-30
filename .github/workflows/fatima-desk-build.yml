@@ -67,7 +67,7 @@ env:
   VERSION: "1.5.3"
   # SHA-1 of the macOS signing certificate: 40 uppercase hex digits, no colons.
   # It is not a secret. Mac builds fail while it is empty.
-  MACOS_SIGN_CERT_SHA1: ""
+  MACOS_SIGN_CERT_SHA1: "0CA942B49D4359120C83BF4D632026464D5F87A3"
 
 jobs:
   plan:
