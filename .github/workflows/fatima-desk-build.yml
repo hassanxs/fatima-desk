@@ -5,13 +5,21 @@
 # 7 days, to stay inside the 500 MB artifact storage of a free private repo).
 #
 # The steps follow RustDesk's flutter-build.yml (build-for-macOS and
-# build-rustdesk-linux), trimmed to what Fatima Desk ships: unsigned DMGs for
+# build-rustdesk-linux), trimmed to what Fatima Desk ships: DMGs for
 # Apple Silicon and Intel Macs, and .deb/.rpm packages for 64-bit Linux.
 # Nothing here publishes a release or pushes images to a registry.
 #
 # Cost on a private repo: macOS minutes count 10x. A cold Mac build takes
 # roughly 40-60 runner minutes (400-600 billed); Rust and vcpkg caches make
 # later runs faster.
+#
+# macOS apps are signed with one long-lived self-signed certificate, so macOS
+# keeps their privacy permissions across updates. They are not notarized.
+# Mac builds fail without it; they never fall back to ad hoc signing. Secrets:
+#   MACOS_SIGN_P12_BASE64    base64 of the certificate and private key (.p12)
+#   MACOS_SIGN_P12_PASSWORD  its password
+# MACOS_SIGN_CERT_SHA1 below pins the certificate. Changing the certificate
+# makes every Mac ask for its permissions again.
 
 name: Fatima Desk build
 
@@ -41,6 +49,9 @@ on:
       macos_x64: { type: boolean, default: true }
       linux_x64: { type: boolean, default: true }
       windows_x64: { type: boolean, default: true }
+    secrets:
+      MACOS_SIGN_P12_BASE64: { required: true }
+      MACOS_SIGN_P12_PASSWORD: { required: true }
 
 permissions:
   contents: read
@@ -54,6 +65,9 @@ env:
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
   VERSION: "1.5.3"
+  # SHA-1 of the macOS signing certificate: 40 uppercase hex digits, no colons.
+  # It is not a secret. Mac builds fail while it is empty.
+  MACOS_SIGN_CERT_SHA1: ""
 
 jobs:
   plan:
@@ -75,6 +89,17 @@ jobs:
           echo "macos=$m" >> "$GITHUB_OUTPUT"
           [ "$m" = "[]" ] && echo "any_macos=false" >> "$GITHUB_OUTPUT" || echo "any_macos=true" >> "$GITHUB_OUTPUT"
           echo "macOS targets: $m"
+      - name: macOS signing is set up
+        if: steps.plan.outputs.any_macos == 'true'
+        env:
+          HAS_SECRETS: ${{ secrets.MACOS_SIGN_P12_BASE64 != '' && secrets.MACOS_SIGN_P12_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_SECRETS" != "true" ]; then
+            echo "::error::secret MACOS_SIGN_P12_BASE64 or MACOS_SIGN_P12_PASSWORD is not set"; exit 1
+          fi
+          if ! [[ "$MACOS_SIGN_CERT_SHA1" =~ ^[0-9A-F]{40}$ ]]; then
+            echo "::error::MACOS_SIGN_CERT_SHA1 in fatima-desk-build.yml must be 40 uppercase hex digits"; exit 1
+          fi
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
@@ -186,7 +211,15 @@ jobs:
           fi
           ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
 
-      - name: Create unsigned DMG
+      - name: Sign the app
+        env:
+          MACOS_SIGN_P12_BASE64: ${{ secrets.MACOS_SIGN_P12_BASE64 }}
+          MACOS_SIGN_P12_PASSWORD: ${{ secrets.MACOS_SIGN_P12_PASSWORD }}
+        run: |
+          bash .github/scripts/sign-macos-self-signed.sh \
+            ./flutter/build/macos/Build/Products/Release/FatimaDesk.app "$MACOS_SIGN_CERT_SHA1"
+
+      - name: Create DMG
         run: |
           APP=./flutter/build/macos/Build/Products/Release/FatimaDesk.app
           test -d "$APP"
@@ -195,6 +228,12 @@ jobs:
           create-dmg --volname "Fatima Desk" --icon "FatimaDesk.app" 200 190 --hide-extension "FatimaDesk.app" \
             --window-size 800 400 --app-drop-link 600 185 \
             "fatimadesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg" "$APP"
+
+      - name: Check the signature in the DMG
+        run: |
+          bash .github/scripts/check-macos-signature.sh \
+            "fatimadesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg" \
+            FatimaDesk.app com.fatimadesk.app "$MACOS_SIGN_CERT_SHA1"
 
       - name: Upload DMG
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
