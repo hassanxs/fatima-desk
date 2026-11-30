@@ -159,6 +159,7 @@ Fatima Desk is free software under the
 Copyright © 2026 Hassan Latif. Based on
 [RustDesk](https://github.com/rustdesk/rustdesk), copyright © the RustDesk
 developers, also AGPL-3.0, and other open-source components under their own
-licenses.
+licenses. On Windows, virtual displays use the USB Mobile Monitor driver by
+[Amyuni Technologies](https://www.amyuni.com), included under its own license.
 
 Made with heart in Pakistan!

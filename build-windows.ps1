@@ -101,6 +101,27 @@ if (-not $SkipBridge) {
     Run flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart
 }
 
+# virtual_display_manager.rs installs this Microsoft-signed driver from next
+# to the exe. Add it before build.py, which packs this folder into the
+# install .exe.
+Step 'Adding the virtual display driver'
+$iddHash = '629B51E9944762BAE73948171C65D09A79595CF4C771A82EBC003FBBA5B24F51'
+$iddZip = Join-Path $env:TEMP 'fatimadesk-usbmmidd_v2.zip'
+if (-not (Test-Path $iddZip) -or (Get-FileHash $iddZip -Algorithm SHA256).Hash -ne $iddHash) {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip' -OutFile $iddZip -ErrorAction Stop
+    if ((Get-FileHash $iddZip -Algorithm SHA256 -ErrorAction Stop).Hash -ne $iddHash) {
+        throw "Checksum mismatch: $iddZip"
+    }
+}
+$iddParent = 'flutter\build\windows\x64\runner\Release'
+$iddDir = "$iddParent\usbmmidd_v2"
+if (Test-Path $iddDir) { Remove-Item -Recurse -Force $iddDir -ErrorAction Stop }
+New-Item -ItemType Directory -Force $iddParent -ErrorAction Stop | Out-Null
+Expand-Archive -Path $iddZip -DestinationPath $iddParent -ErrorAction Stop
+# If deviceinstaller64.exe is present, the app runs that unsigned program
+# instead of installing the driver through SetupAPI.
+Remove-Item -Recurse -Force "$iddDir\Win32", "$iddDir\deviceinstaller64.exe", "$iddDir\deviceinstaller.exe", "$iddDir\usbmmidd.bat" -ErrorAction Stop
+
 Step 'Building Fatima Desk (Rust core + Flutter UI)'
 if ($Installer) {
     # build.py calls "python3", which on Windows is often only the Microsoft
@@ -118,6 +139,9 @@ if ($Installer) {
 
 Step 'Copying to dist\FatimaDesk'
 $release = 'flutter\build\windows\x64\runner\Release'
+foreach ($f in 'usbmmIdd.inf', 'usbmmidd.cat', 'x64\usbmmIdd.dll') {
+    if (-not (Test-Path "$iddDir\$f")) { throw "Virtual display driver file missing: $f" }
+}
 if (Test-Path dist\FatimaDesk) { Remove-Item -Recurse -Force dist\FatimaDesk -ErrorAction Stop }
 New-Item -ItemType Directory -Force dist -ErrorAction Stop | Out-Null
 Copy-Item -Recurse $release dist\FatimaDesk -ErrorAction Stop
