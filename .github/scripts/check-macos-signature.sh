@@ -41,7 +41,7 @@ check_requirement() {
       exit 1
       ;;
   esac
-  codesign --verify --strict -R="=$requirement" "$code"
+  codesign --verify --strict -R="$requirement" "$code"
 }
 
 codesign --verify --deep --strict --verbose=2 "$app_path"
@@ -52,7 +52,7 @@ count=0
 while IFS= read -r -d '' code; do
   if [[ "$(file -b "$code")" == *Mach-O* ]]; then
     if ! codesign --verify --strict --all-architectures \
-      -R="=certificate leaf = H\"$cert_hash\"" "$code"; then
+      -R="certificate leaf = H\"$cert_hash\"" "$code"; then
       echo "::error::$code is not signed with the pinned certificate" >&2
       exit 1
     fi
