@@ -9,8 +9,9 @@
 # apps then offer the update.
 #
 # Secrets: FD_UPDATE_SIGNING_KEY (PEM of the update signing key) plus the
-# Android signing secrets used by fatima-desk-android.yml and the macOS
-# signing secrets used by fatima-desk-build.yml.
+# Android signing secrets used by fatima-desk-android.yml. The macOS signing
+# secrets are in the "macos-signing" environment (see fatima-desk-build.yml),
+# so the run waits for your approval before it signs the Mac apps.
 
 name: Fatima Desk release
 
