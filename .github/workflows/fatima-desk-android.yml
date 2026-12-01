@@ -194,8 +194,18 @@ jobs:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: true
 
+      # vcpkg's setup downloads its program with "curl --retry 3", but curl
+      # doesn't retry GitHub's HTTP 618 without retry-all-errors.
+      - name: Make curl retry every error
+        run: |
+          mkdir -p "$RUNNER_TEMP/curl-retry"
+          echo "retry-all-errors" > "$RUNNER_TEMP/curl-retry/.curlrc"
+          echo "retry-delay = 20" >> "$RUNNER_TEMP/curl-retry/.curlrc"
+
       - name: Setup vcpkg with GitHub Actions binary cache
         uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        env:
+          CURL_HOME: ${{ runner.temp }}/curl-retry
         with:
           vcpkgDirectory: /opt/artifacts/vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
