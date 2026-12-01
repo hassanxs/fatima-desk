@@ -208,6 +208,11 @@ const String kOptionAllowInsecureTLSFallback = "allow-insecure-tls-fallback";
 const String kOptionDisableUdp = "disable-udp";
 const String kOptionEnableFlutterHttpOnRust = "enable-flutter-http-on-rust";
 
+// RustDesk's closed-source print adapter checks for a RustDesk signature, so
+// remote printing can't work in Fatima Desk. The MSI has no printer checkbox
+// for the same reason (MyInstallDirDlg.wxs).
+const bool kShowRemotePrinter = false;
+
 // builtin options
 const String kOptionHideServerSetting = "hide-server-settings";
 const String kOptionHideProxySetting = "hide-proxy-settings";
