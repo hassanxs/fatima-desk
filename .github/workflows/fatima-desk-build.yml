@@ -103,7 +103,10 @@ jobs:
 
       - name: Install build runtime
         run: |
-          brew install llvm create-dmg
+          brew install create-dmg
+          # Intel has no llvm bottle any more, so brew builds it from source
+          # for hours; the runner's preinstalled llvm is enough there.
+          if [ "${{ matrix.job.arch }}" = "aarch64" ]; then brew install llvm; fi
           command -v pkg-config >/dev/null || brew install pkg-config
 
       - name: Install NASM 2.16 (aom needs 2.x, brew ships 3.x)
