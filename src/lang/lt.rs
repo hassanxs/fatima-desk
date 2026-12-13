@@ -832,5 +832,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("9 digits", ""),
         ("not starting with 0", ""),
         ("fd_alias_locked", ""),
+        ("fd_alias_not_registered", ""),
     ].iter().cloned().collect();
 }

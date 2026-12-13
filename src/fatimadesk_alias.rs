@@ -115,6 +115,7 @@ pub async fn set_alias(id: String, alias: String) -> String {
             Ok(INVALID_FORMAT) => "Invalid format".to_owned(),
             Ok(SERVER_ERROR) => "Server error".to_owned(),
             Ok(NOT_ALLOWED) => "fd_alias_locked".to_owned(),
+            Ok(UUID_MISMATCH) => "fd_alias_not_registered".to_owned(),
             _ => "Unknown error".to_owned(),
         },
         None => "Failed to connect to rendezvous server".to_owned(),

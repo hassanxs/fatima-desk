@@ -295,5 +295,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("fd_alias_tip", "Your ID stays the same; the alias is a second name others can connect with, shown as name@fd. It must start with a letter, 4 to 16 characters (a-z, A-Z, 0-9, - and _). You can set it once; after that only the server admin can change it."),
         ("fd_alias_home_tip", "Others can connect with this alias or with your ID"),
         ("fd_alias_locked", "Your alias is set. Only the server admin can change it."),
+        ("fd_alias_not_registered", "The server could not confirm this device. Wait until it shows Ready, or reconnect it to the network, then try again."),
     ].iter().cloned().collect();
 }
