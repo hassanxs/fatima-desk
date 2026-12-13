@@ -373,6 +373,14 @@ jobs:
         with:
           version: "15.0.6"
 
+      # The Flutter setup unpacks its download with unzip, which newer
+      # Windows runner images no longer include.
+      - name: Install unzip
+        shell: bash
+        run: |
+          command -v unzip || choco install unzip -y --no-progress
+          unzip -v | head -1
+
       - name: Install flutter
         id: flutter
         uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
